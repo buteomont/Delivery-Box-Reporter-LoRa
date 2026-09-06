@@ -651,9 +651,9 @@ void sendOrNot()
 
   if (myMillis()>myRtc.nextHealthReportTime
       || myRtc.acked==false
-      ||((!myRtc.wasPresent && !isPresent) && !myRtc.absentReported)
-      ||((myRtc.wasPresent && isPresent) && !myRtc.presentReported)
-      )
+      || ((!myRtc.wasPresent && !isPresent) && !myRtc.absentReported)
+      || ((myRtc.wasPresent && isPresent) && !myRtc.presentReported)
+    )
     {      
     // ********************* attempt to connect to Wifi network
     bool ok=report();
@@ -1061,7 +1061,7 @@ float convertToVoltage(int raw)
   if (settings.debug)
     Serial.println("Mapped "+String(raw)+" to "+String(vcc));
   float f=((float)vcc)/100.0;
-  return f;
+  return round(f*100.0)/100.0; //only want two decimal places
   }
 
 
