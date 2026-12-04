@@ -99,8 +99,9 @@ RYLR998::RYLR998(int rx, int tx) : _serial(rx, tx), _doc(nullptr)
     _txPin=tx;
     }
 
-void RYLR998::begin(long baudRate)
+bool RYLR998::begin(long baudRate)
     {
+    bool ok=true;
     if (_debug)
         Serial.println("LORA:Setting softwareSerial baud rate to "+String(baudRate));
     _serial.begin(baudRate, SWSERIAL_8N1, _rxPin, _txPin, false, 120,1200);
@@ -114,9 +115,18 @@ void RYLR998::begin(long baudRate)
 
     while(!testComm())
       {
+      static int tries=0;
+      tries++;
+      if (tries>5)
+        {
+        Serial.println("LORA:RYLR998 not responding. Something is borked.");
+        ok=false;
+        break;
+        }
       Serial.print(".");
       // keep trying until it works
       }
+    return ok;
     }
 
 void RYLR998::setJsonDocument(StaticJsonDocument<250> &doc)

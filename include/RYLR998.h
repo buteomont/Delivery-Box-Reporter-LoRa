@@ -16,7 +16,7 @@ class RYLR998
     {
     public:
         RYLR998(int rx, int tx);
-        void begin(long baudRate);
+        bool begin(long baudRate);
         void setJsonDocument(StaticJsonDocument<250>& doc);
         bool handleIncoming();
         bool send(uint16_t address, const String& data);

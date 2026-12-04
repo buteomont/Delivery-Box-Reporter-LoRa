@@ -6,3 +6,5 @@
 *.FCBak
 resources/Presentation/.~lock.Delivery Box Presentation.odp#
 *.zip
+*.lck
+_autosave*

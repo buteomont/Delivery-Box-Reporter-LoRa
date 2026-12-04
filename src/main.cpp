@@ -8,21 +8,28 @@
  * delivery box.
  * 
  * It utilizes the ESP8266's  
- * sleep mode to maximize battery life.  It will wake up at least
- * once per hour to let you know it's still alive.
+ * sleep mode to maximize battery life.  It will wake up periodically (configurable)
+ * to let you know it's still alive.
  *
  * Configuration is done via serial connection.  Enter:
- *  broker=<broker name or address>
- *  port=<port number>   (defaults to 1883)
- *  topicroot=<topic root> (something like buteomont/gate/package/ - must end with / and 
- *  "present", "distance", "analog", or "voltage" will be added)
- *  user=<mqtt user>
- *  pass=<mqtt password>
- *  ssid=<wifi ssid>
- *  wifipass=<wifi password>
- *  mindistance=<minimum presence distance>
- *  maxdistance=<maximum presence distance>
- *  sleepTime=<seconds to sleep between measurements> (set to zero for continuous readings)
+ *  mindistance=<minimum presence distance>         
+ *  maxdistance=<maximum presence distance>         
+ *  sleeptime=<seconds to sleep between measurements> (set to zero for continuous readings)           
+ *  loRaTargetAddress=<LoRa address of receiver>   
+ *  loRaAddress=<LoRa address of this unit>         
+ *  loRaBand=<RF frequency in MHz>            
+ *  loRaBandwidth=<Bandwidth> (7-9, see below)      
+ *  loRaCodingRate=<Coding Rate> (1-4, see below)      
+ *  loRaNetworkID=<LoRa network ID> (3 to 15, or 18, see below)       
+ *  loRaSpreadingFactor=<Spreading Factor> (5-11, see below) 
+ *  loRaPreamble=<Programmed Preamble> (4-24, see below)        
+ *  loRaBaudRate=<Baud rate for both LoRa and Serial>        
+ *  loRaPower=<RF output power> (0 to 22 dBm)           
+ *  debug=<true|false>               
+ *  factorydefaults=yes to reset all eeprom settings
+ *  lorasettings=yes to show RYLR998 settings
+ *  displayenabled=<to allow display> (true or false)      
+ *  invertdisplay=<flip the display vertically> (true or false)       
  * 
  *  ****** RYLR998 Commands ********
  * 
@@ -119,16 +126,13 @@
  * d=RSSI
  * e=SNR
  *
- * This program will receive a JSON object from the RYLR998 object that looks something like this:
+ * This program will send a JSON object to the RYLR998  that looks something like this:
  * {"address":2,"rssi":-23,"snr":3,"data":{"distance":8123,"ispresent":0,"battery":3.41}}
- * and send each field to the MQTT broker over WiFi.
-
-
+ * which will be sent to the MQTT broker over WiFi.
  */
 
 #define VERSION "24.11.09.0"  //remember to update this after every change! YY.MM.DD.REV
  
-//#include <ESP8266WiFi.h>
 #include "user_interface.h"
 #include <EEPROM.h>
 #include <VL53L0X.h>
@@ -143,9 +147,6 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
 RYLR998 lora(LORA_RX_PIN, LORA_TX_PIN);
 StaticJsonDocument<250> doc;
-
-//WiFiClient wifiClient;
-// PubSubClient mqttClient(wifiClient);
 
 // These are the settings that get stored in EEPROM.  They are all in one struct which
 // makes it easier to store and retrieve.
@@ -297,15 +298,21 @@ void initLoRa()
       Serial.println(F("++++++++ initializing LoRa radio ++++++++++++"));
 
     loraRadio(LORA_ON); //turn on the LORA radio
-    lora.begin((long)settings.loRaBaudRate);
-    lora.setJsonDocument(doc);
-    if (settings.debug)
+    if (!lora.begin((long)settings.loRaBaudRate))
       {
-      Serial.print("\nTesting LoRa device...");
-      String loraOK=lora.testComm()?"OK":"\nFailed";
-      Serial.println(loraOK);
-      show("Lora "+loraOK);
-      delay(1000);
+      show("Radio\nFailed");
+      }
+    else
+      {
+      lora.setJsonDocument(doc);
+      if (settings.debug)
+        {
+        Serial.print("\nTesting LoRa device...");
+        String loraOK=lora.testComm()?"OK":"\nFailed";
+        Serial.println(loraOK);
+        show("Lora "+loraOK);
+        delay(1000);
+        }
       }
     }
   }
@@ -655,7 +662,7 @@ void sendOrNot()
       || ((myRtc.wasPresent && isPresent) && !myRtc.presentReported)
     )
     {      
-    // ********************* attempt to connect to Wifi network
+    // ********************* attempt to send the report *********************
     bool ok=report();
     if (ok)
       {
@@ -1168,6 +1175,8 @@ void incomingData()
   {
   while (Serial.available()) 
     {
+    doneTimestamp=millis(); //Give us more time to enter commands before sleeping
+
     // get the new byte
     char inChar = (char)Serial.read();
     Serial.print(inChar); //echo it back to the terminal
